@@ -15,7 +15,9 @@ Sparsity penalty:
 
 Notes
 -----
-- Default prediction model: OLS with intercept.
+- Default prediction model: OLS with intercept (when model_class=None).
+- Custom prediction models can be specified via model_class parameter
+  (must follow scikit-learn API: fit(X, y) and predict(X) methods).
 - Caches fitness evaluations for repeated masks across generations.
 - Parallelism uses threads (n_workers) to avoid copying X/y to subprocesses.
 """
@@ -23,7 +25,7 @@ Notes
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple, Optional, List
+from typing import Dict, Tuple, Optional, List, Type, Any
 
 import numpy as np
 
@@ -45,6 +47,7 @@ class _GAConfig:
     min_features: int
     early_stop_rounds: Optional[int]
     early_stop_tol: float
+    model_class: Optional[Type[Any]]
 
 
 def select(
@@ -57,6 +60,7 @@ def select(
     cv: int = 10,
     random_state: Optional[int] = None,
     n_workers: int = 1,
+    model_class: Optional[Type[Any]] = None,
     init_p: float = 0.5,
     elitism: int = 2,
     tournament_k: int = 3,
@@ -90,6 +94,9 @@ def select(
         RNG seed for reproducibility.
     n_workers : int, default=1
         Number of threads for fitness evaluation.
+    model_class : class or None, default=None
+        Model class for prediction. Must follow scikit-learn API
+        (fit(X, y) and predict(X) methods). If None, uses OLS with intercept.
     init_p : float, default=0.5
         Bernoulli probability of selecting each feature at initialization.
     elitism : int, default=2
@@ -148,6 +155,7 @@ def select(
         cv=int(cv),
         random_state=random_state,
         n_workers=int(n_workers),
+        model_class=model_class,
         init_p=float(init_p),
         elitism=int(elitism),
         tournament_k=int(tournament_k),
@@ -180,7 +188,7 @@ def select(
 
     for gen in range(cfg.n_gen):
         R2s, R2pens = _evaluate_population(
-            Xn, yn, pop, folds, sst, y_is_constant, cfg.penalty, cfg.n_workers, cache
+            Xn, yn, pop, folds, sst, y_is_constant, cfg.penalty, cfg.n_workers, cfg.model_class, cache
         )
 
         idx_best = int(np.argmax(R2pens))
@@ -238,6 +246,7 @@ def select(
             "cv": cfg.cv,
             "random_state": cfg.random_state,
             "n_workers": cfg.n_workers,
+            "model_class": cfg.model_class,
             "init_p": cfg.init_p,
             "elitism": cfg.elitism,
             "tournament_k": cfg.tournament_k,
@@ -260,6 +269,7 @@ def select(
 
 
 def _check_inputs(X, y) -> Tuple[np.ndarray, np.ndarray]:
+    """Validate and convert input arrays X and y to proper format."""
     Xn = np.asarray(X)
     yn = np.asarray(y)
 
@@ -286,6 +296,7 @@ def _check_inputs(X, y) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def _validate_config(cfg: _GAConfig, p: int) -> None:
+    """Validate GA configuration parameters."""
     if cfg.pop_size <= 0:
         raise ValueError("pop_size must be positive.")
     if cfg.n_gen < 0:
@@ -317,6 +328,7 @@ def _validate_config(cfg: _GAConfig, p: int) -> None:
 
 
 def _make_folds(n: int, cv: int, rng: np.random.Generator) -> List[np.ndarray]:
+    """Create random folds for cross-validation."""
     idx = np.arange(n)
     rng.shuffle(idx)
     return np.array_split(idx, cv)
@@ -335,6 +347,7 @@ def _init_population(
     min_features: int,
     max_features: Optional[int],
 ) -> np.ndarray:
+    """Initialize population with random binary feature masks."""
     pop = rng.random((pop_size, p)) < init_p
 
     # Stabilizers
@@ -350,6 +363,7 @@ def _init_population(
 
 
 def _elitism(pop: np.ndarray, fitness: np.ndarray, elitism: int) -> np.ndarray:
+    """Select elite individuals (best by fitness) to carry over unchanged."""
     if elitism <= 0:
         return pop[:0].copy()
     elite_idx = np.argsort(fitness)[-elitism:][::-1]
@@ -363,6 +377,7 @@ def _tournament_select(
     n_select: int,
     tournament_k: int,
 ) -> np.ndarray:
+    """Select parents using tournament selection."""
     pop_size = pop.shape[0]
     out = np.empty((n_select, pop.shape[1]), dtype=bool)
     for i in range(n_select):
@@ -381,6 +396,7 @@ def _make_children(
     min_features: int,
     max_features: Optional[int],
 ) -> np.ndarray:
+    """Create children from parents via crossover and mutation."""
     n = parents.shape[0]
     children = np.empty_like(parents)
 
@@ -416,6 +432,7 @@ def _make_children(
 def _uniform_crossover(
     rng: np.random.Generator, a: np.ndarray, b: np.ndarray
 ) -> Tuple[np.ndarray, np.ndarray]:
+    """Perform uniform crossover between two parents."""
     mask = rng.random(a.shape[0]) < 0.5
     c1 = a.copy()
     c2 = b.copy()
@@ -425,6 +442,7 @@ def _uniform_crossover(
 
 
 def _mutate(rng: np.random.Generator, ind: np.ndarray, mutation_rate: float) -> np.ndarray:
+    """Apply bit-flip mutation to an individual."""
     flips = rng.random(ind.shape[0]) < mutation_rate
     if np.any(flips):
         ind = ind.copy()
@@ -438,6 +456,7 @@ def _repair_mask(
     min_features: int,
     max_features: Optional[int],
 ) -> np.ndarray:
+    """Repair feature mask to satisfy min/max feature constraints."""
     k = int(np.sum(mask))
     out = mask.copy()
 
@@ -472,8 +491,10 @@ def _evaluate_population(
     y_is_constant: bool,
     penalty: float,
     n_workers: int,
+    model_class: Optional[Type[Any]],
     cache: Dict[bytes, Tuple[float, float]],
 ) -> Tuple[np.ndarray, np.ndarray]:
+    """Evaluate fitness for entire population, using caching and parallelization."""
     # Collect unique masks
     uniq: Dict[bytes, np.ndarray] = {}
     for m in pop:
@@ -486,13 +507,13 @@ def _evaluate_population(
     if to_compute:
         if n_workers == 1:
             for k, m in to_compute:
-                cache[k] = _fitness_for_mask(X, y, m, folds, sst, y_is_constant, penalty)
+                cache[k] = _fitness_for_mask(X, y, m, folds, sst, y_is_constant, penalty, model_class)
         else:
             from concurrent.futures import ThreadPoolExecutor
 
             def _job(item):
                 kk, mm = item
-                return kk, _fitness_for_mask(X, y, mm, folds, sst, y_is_constant, penalty)
+                return kk, _fitness_for_mask(X, y, mm, folds, sst, y_is_constant, penalty, model_class)
 
             with ThreadPoolExecutor(max_workers=n_workers) as ex:
                 for kk, fit in ex.map(_job, to_compute):
@@ -515,7 +536,9 @@ def _fitness_for_mask(
     sst: float,
     y_is_constant: bool,
     penalty: float,
+    model_class: Optional[Type[Any]],
 ) -> Tuple[float, float]:
+    """Compute CV R² and penalized R² for a single feature mask."""
     p = X.shape[1]
     k = int(np.sum(mask))
     frac = (k / p) if p > 0 else 0.0
@@ -524,7 +547,7 @@ def _fitness_for_mask(
         r2 = 1.0
         return float(r2), float(r2 - penalty * frac)
 
-    sse = _cv_sse_ols(X, y, mask, folds)
+    sse = _cv_sse(X, y, mask, folds, model_class)
     if sse < 0:
         sse = 0.0
     r2 = 1.0 - (float(sse) / float(sst))
@@ -532,7 +555,19 @@ def _fitness_for_mask(
     return float(r2), float(r2pen)
 
 
-def _cv_sse_ols(X: np.ndarray, y: np.ndarray, mask: np.ndarray, folds: List[np.ndarray]) -> float:
+def _cv_sse(
+    X: np.ndarray,
+    y: np.ndarray,
+    mask: np.ndarray,
+    folds: List[np.ndarray],
+    model_class: Optional[Type[Any]],
+) -> float:
+    """
+    Compute cross-validated sum of squared errors.
+    
+    If model_class is None, uses OLS with intercept.
+    Otherwise, uses the provided model class (must follow scikit-learn API).
+    """
     n = X.shape[0]
     all_idx = np.arange(n)
     cols = np.flatnonzero(mask)
@@ -548,6 +583,7 @@ def _cv_sse_ols(X: np.ndarray, y: np.ndarray, mask: np.ndarray, folds: List[np.n
         y_test = y[test_idx]
 
         if cols.size == 0:
+            # No features selected: predict mean
             mu = float(np.mean(y_train))
             err = y_test - mu
             sse += float(np.dot(err, err))
@@ -556,8 +592,20 @@ def _cv_sse_ols(X: np.ndarray, y: np.ndarray, mask: np.ndarray, folds: List[np.n
         X_train = X[train_idx][:, cols]
         X_test = X[test_idx][:, cols]
 
-        coef, intercept = _ols_fit_intercept(X_train, y_train)
-        y_pred = intercept + X_test @ coef
+        if model_class is None:
+            # Use OLS with intercept
+            coef, intercept = _ols_fit_intercept(X_train, y_train)
+            y_pred = intercept + X_test @ coef
+        else:
+            # Use custom model class (must follow scikit-learn API)
+            try:
+                model = model_class()
+                model.fit(X_train, y_train)
+                y_pred = model.predict(X_test)
+            except Exception:
+                # If model fails, return large SSE
+                return float('inf')
+
         err = y_test - y_pred
         sse += float(np.dot(err, err))
 
@@ -565,6 +613,7 @@ def _cv_sse_ols(X: np.ndarray, y: np.ndarray, mask: np.ndarray, folds: List[np.n
 
 
 def _ols_fit_intercept(X: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, float]:
+    """Fit OLS regression with intercept, return coefficients and intercept."""
     n = X.shape[0]
     A = np.empty((n, X.shape[1] + 1), dtype=float)
     A[:, 0] = 1.0
