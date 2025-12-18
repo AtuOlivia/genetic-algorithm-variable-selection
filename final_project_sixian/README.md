@@ -246,6 +246,14 @@ python assess.py
 Optional (for custom models):
 - scikit-learn (for using sklearn models as `model_class`)
 
+
+
+## Team Contributions
+
+This package was developed through a modular division of labor. Candy Zhang served as the lead architect, designing the core GeneticSelector class structure, implementing the vectorized crossover and mutation operators to ensure runtime efficiency, and establishing the package infrastructure (CI/CD and unit testing framework). Sixian Liu focused on computational optimization and flexibility, specifically developing the parallel processing strategy for cross-validation and implementing the integration logic for custom Scikit-Learn estimators. Tong An led the validation and analysis efforts, designing the fitness metrics, conducting the rigorous benchmarking against the Givens & Hoeting Baseball dataset, and tuning the sparsity penalty parameters for optimal feature selection.
+
+
+
 ## License
 
 BSD-3-Clause
