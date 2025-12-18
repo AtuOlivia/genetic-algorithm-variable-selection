@@ -131,6 +131,8 @@ def select(
 
     Examples
     --------
+    Basic usage with default parameters:
+    
     >>> import numpy as np
     >>> rng = np.random.default_rng(0)
     >>> X = rng.normal(size=(200, 10))
@@ -139,6 +141,30 @@ def select(
     >>> out = select(X, y, penalty=0.1, pop_size=40, n_gen=30, random_state=1)
     >>> out["selected"].shape
     (10,)
+    >>> out["n_selected"]  # Number of selected features
+    >>> out["R2"]  # Cross-validated R² (unpenalized)
+    >>> out["R2pen"]  # Penalized R²
+    
+    Using custom penalty to encourage sparsity:
+    
+    >>> out_sparse = select(X, y, penalty=0.2, pop_size=50, n_gen=50, random_state=1)
+    >>> # Higher penalty should result in fewer selected features
+    >>> out_sparse["n_selected"] < out["n_selected"]
+    True
+    
+    Using parallel processing:
+    
+    >>> out_parallel = select(X, y, penalty=0.1, n_workers=4, random_state=1)
+    
+    Using custom prediction model:
+    
+    >>> from sklearn.linear_model import Ridge
+    >>> out_ridge = select(X, y, model_class=Ridge, penalty=0.1, random_state=1)
+    
+    With feature constraints (min/max features):
+    
+    >>> out_constrained = select(X, y, min_features=2, max_features=5, random_state=1)
+    >>> assert 2 <= out_constrained["n_selected"] <= 5
     """
     Xn, yn = _check_inputs(X, y)
     n, p = Xn.shape

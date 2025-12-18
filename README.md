@@ -243,7 +243,7 @@ chmod +x run_all_test.sh
 
 ## Requirements
 
-- Python >= 3.10
+- Python >= 3.8
 - numpy
 
 Optional (for custom models):
