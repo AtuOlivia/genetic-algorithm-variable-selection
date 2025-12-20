@@ -227,11 +227,22 @@ print(f"Penalized R²: {result['R2pen']:.4f}")
 
 This repository includes:
 
-- Unit tests via `pytest`
+- **Unit tests via `pytest`**: Comprehensive test suite covering:
+  - Interface validation and output format
+  - Required parameters verification
+  - Error handling for invalid inputs
+  - Known truth testing (verifying feature selection on simulated data)
+  - R² value range validation
+  - Parallel processing functionality
+  - R² calculation formula verification
+  - Sparsity penalty effectiveness
 
-- A reference assessment script `assess.py` (diabetes dataset demo)
+- **Performance assessment script `assess.py`**: Diabetes dataset evaluation including:
+  - Basic GA run with default parameters
+  - Parallel speedup comparison (single vs multi-threaded)
+  - Penalty effect comparison (demonstrating sparsity control)
 
-- A baseball demo script `baseball_test.py` (reads `baseball.dat` and runs GA)
+- **Baseball demo script `baseball_test.py`**: Demonstrates GA on baseball salary data
 
 ### One-command test runner (recommended)
 

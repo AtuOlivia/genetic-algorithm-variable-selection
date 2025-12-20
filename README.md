@@ -15,7 +15,11 @@ A Python package implementing genetic algorithms for variable selection in predi
 ## Installation
 
 ```bash
+# Install the package
 pip install -e .
+
+# Optional: For running examples with custom models (Ridge, Lasso, RandomForest, etc.)
+pip install scikit-learn
 ```
 
 ## Quick Start
@@ -218,11 +222,22 @@ print(f"Penalized R²: {result['R2pen']:.4f}")
 
 This repository includes:
 
-- Unit tests via `pytest`
+- **Unit tests via `pytest`**: Comprehensive test suite covering:
+  - Interface validation and output format
+  - Required parameters verification
+  - Error handling for invalid inputs
+  - Known truth testing (verifying feature selection on simulated data)
+  - R² value range validation
+  - Parallel processing functionality
+  - R² calculation formula verification
+  - Sparsity penalty effectiveness
 
-- A reference assessment script `assess.py` (diabetes dataset demo)
+- **Performance assessment script `assess.py`**: Diabetes dataset evaluation including:
+  - Basic GA run with default parameters
+  - Parallel speedup comparison (single vs multi-threaded)
+  - Penalty effect comparison (demonstrating sparsity control)
 
-- A baseball demo script `baseball_test.py` (reads `baseball.dat` and runs GA)
+- **Baseball demo script `baseball_test.py`**: Demonstrates GA on baseball salary data
 
 ### One-command test runner (recommended)
 
@@ -235,26 +250,41 @@ chmod +x run_all_test.sh
 
 ## Implementation Details
 
+### Core Implementation
+
 - **Default model**: OLS with intercept (implemented using numpy.linalg.lstsq)
-- **Parallelization**: Uses ThreadPoolExecutor to avoid copying data to subprocesses
-- **Caching**: Fitness evaluations are cached for repeated feature masks across generations
 - **Vectorization**: Operations within a generation are vectorized where possible
 - **Early stopping**: Stops if no improvement for `early_stop_rounds` generations
 
+### Advanced Features
+
+- **Fitness caching**: Fitness evaluations are cached for repeated feature masks across generations, avoiding redundant computations and significantly improving performance
+- **Mask repair**: Automatically ensures selected features always satisfy `min_features` and `max_features` constraints
+- **Thread-safe parallelization**: Uses ThreadPoolExecutor for parallel fitness evaluation, avoiding memory overhead from multiprocessing while enabling speedup on large datasets
+
 ## Requirements
+
+### Required
 
 - Python >= 3.8
 - numpy
 
-Optional (for custom models):
-- scikit-learn (for using sklearn models as `model_class`)
+### Optional
+
+- scikit-learn (required only if using custom models via `model_class` parameter, e.g., Ridge, Lasso, RandomForest)
 
 
 
 
 ## Team Contributions
 
-Our team divided the work into three main phases and roles. Candy Zhang built the core foundation of the package: implementing the overall select() genetic algorithm workflow, defining the chromosome as a binary feature mask, and coding the main GA operators (population initialization with stabilizers, tournament selection, uniform crossover, mutation, elitism, and mask repair for min/max feature constraints), along with the default modeling and fitness pipeline using OLS with an intercept and the required 10-fold cross-validated R^2 = 1 - SSE/SST. Sixian Liu focused on optimization and interface alignment: ensuring the public API conforms to the instructor template (required arguments penalty, pop_size, n_gen; required outputs selected, R2, R2pen), improving documentation and examples in the select() docstring, adding efficiency improvements such as caching fitness evaluations for repeated masks across generations, supporting optional thread-based parallel evaluation controlled by n_workers, and extending the interface with an optional model_class hook to allow scikit-learn-style fit/predict models while keeping OLS as the default. Tong An led testing and final integration: setting up and running pytest-based unit and integration tests, verifying correct error behavior on invalid inputs (e.g., raising ValueError), validating end-to-end performance with the provided diabetes assessment script (assess.py) and a dedicated baseball demo using baseball.dat (treating salary as the response and confirming sensible selected predictors and CV R^2), and packaging the final workflow into a one-command script (run_all_test.sh) that runs pytest, assess.py, and the baseball demo, ensuring the repository is easy to evaluate and reproduce.
+Our team divided the work into three main phases and roles:
+
+- **Candy Zhang** (Core Foundation & GA Operators): Designed and implemented the core `select()` workflow, including chromosome encoding (binary feature masks) and all GA operators (population initialization with stabilizers, tournament selection, uniform crossover, mutation, elitism, and mask repair for min/max feature constraints), along with the default modeling and fitness pipeline using OLS with intercept and the required 10-fold cross-validated R² = 1 - SSE/SST.
+
+- **Sixian Liu** (Optimization & Interface): Focused on API standardization (ensuring compliance with the instructor template requirements for inputs/outputs), documentation improvements (including comprehensive docstrings and examples), performance optimizations (implementing fitness caching and thread-based parallel evaluation via `n_workers`), and extending the interface with an optional `model_class` hook to support scikit-learn-compatible models while maintaining OLS as the default.
+
+- **Tong An** (Testing & Integration): Built comprehensive pytest-based unit and integration tests, verified error handling (e.g., ValueError on invalid inputs), validated end-to-end performance with the provided diabetes assessment script (`assess.py`) and a dedicated baseball demo using `baseball.dat`, and integrated the workflow into a one-command script (`run_all_test.sh`) that runs pytest, `assess.py`, and the baseball demo, ensuring the repository is easy to evaluate and reproduce.
 
 
 
