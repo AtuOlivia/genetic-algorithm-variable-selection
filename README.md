@@ -22,27 +22,13 @@ pip install -e .
 pip install scikit-learn
 ```
 
-## Quick Start
+### Quick Start: One-command test runner (highly recommended)
 
-```python
-import numpy as np
-from GA import select
+From the project root (the directory containing `GA/` and `run_all_test.sh`), run:
 
-# Generate example data
-rng = np.random.default_rng(0)
-X = rng.normal(size=(200, 10))
-beta = np.zeros(10)
-beta[[1, 4, 7]] = [2.0, -1.5, 1.0]
-y = X @ beta + rng.normal(scale=1.0, size=200)
-
-# Run genetic algorithm
-result = select(X, y, penalty=0.1, pop_size=40, n_gen=30, random_state=1)
-
-# Check results
-print(f"Selected features: {result['selected']}")
-print(f"Number of selected features: {result['n_selected']}")
-print(f"CV R²: {result['R2']:.4f}")
-print(f"Penalized R²: {result['R2pen']:.4f}")
+```bash
+chmod +x run_all_test.sh
+./run_all_test.sh
 ```
 
 ## Usage
@@ -238,15 +224,6 @@ This repository includes:
   - Penalty effect comparison (demonstrating sparsity control)
 
 - **Baseball demo script `baseball_test.py`**: Demonstrates GA on baseball salary data
-
-### One-command test runner (recommended)
-
-From the project root (the directory containing `GA/` and `run_all_test.sh`), run:
-
-```bash
-chmod +x run_all_test.sh
-./run_all_test.sh
-```
 
 ## Implementation Details
 
