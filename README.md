@@ -212,6 +212,7 @@ This repository includes:
   - Interface validation and output format
   - Required parameters verification
   - Error handling for invalid inputs
+  - Internal logic verification (configuration validation, mask repair constraints, mutation operators, and OLS/SSE math correctness)
   - Known truth testing (verifying feature selection on simulated data)
   - R² value range validation
   - Parallel processing functionality
@@ -257,7 +258,7 @@ This repository includes:
 
 Our team divided the work into three main phases and roles:
 
-- **Candy Zhang** (Core Foundation & GA Operators): Designed and implemented the core `select()` workflow, including chromosome encoding (binary feature masks) and all GA operators (population initialization with stabilizers, tournament selection, uniform crossover, mutation, elitism, and mask repair for min/max feature constraints), along with the default modeling and fitness pipeline using OLS with intercept and the required 10-fold cross-validated R² = 1 - SSE/SST.
+- **Candy Zhang** (Core Foundation & GA Operators): Designed and implemented the core `select()` workflow, including chromosome encoding (binary feature masks) and all GA operators (population initialization with stabilizers, tournament selection, uniform crossover, mutation, elitism, and mask repair for min/max feature constraints). Also authored unit tests to verify the internal logic and deterministic behavior of these operators. Implemented the default modeling and fitness pipeline using OLS with intercept and the required 10-fold cross-validated R² = 1 - SSE/SST.
 
 - **Sixian Liu** (Optimization & Interface): Focused on API standardization (ensuring compliance with the instructor template requirements for inputs/outputs), documentation improvements (including comprehensive docstrings and examples), performance optimizations (implementing fitness caching and thread-based parallel evaluation via `n_workers`), and extending the interface with an optional `model_class` hook to support scikit-learn-compatible models while maintaining OLS as the default.
 
